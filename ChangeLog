@@ -1,3 +1,10 @@
+chmpx (2.0.7) unstable; urgency=low
+
+  * Strengthened variable checks and fixed bugs - #68
+  * Changed support OSes, build logic and tests - #67
+
+ -- Takeshi Nakatani <ggtakec@gmail.com>  Fri, 11 Dec 2026 18:08:12 +0900
+
 chmpx (2.0.6) unstable; urgency=low
 
   * Fixed a bug in nodejstypevars.sh - #65
