@@ -23,6 +23,7 @@
 
 #include "chmpx_node.h"
 #include "chmpx_node_async.h"
+#include <memory>
 
 using namespace std;
 
@@ -670,7 +671,7 @@ Napi::Value ChmpxNode::InitializeOnServer(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		InitializeOnWorker* worker = new InitializeOnWorker(maybeCallback, &(obj->_chmcntrl), filename, is_auto_rejoin, true);
+		InitializeOnWorker* worker = new InitializeOnWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), filename, is_auto_rejoin, true);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -766,7 +767,7 @@ Napi::Value ChmpxNode::InitializeOnSlave(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		InitializeOnWorker* worker = new InitializeOnWorker(maybeCallback, &(obj->_chmcntrl), filename, is_auto_rejoin, false);
+		InitializeOnWorker* worker = new InitializeOnWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), filename, is_auto_rejoin, false);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -886,7 +887,7 @@ Napi::Value ChmpxNode::Send(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		SendWorker* worker = new SendWorker(maybeCallback, &(obj->_chmcntrl), msgid, pbinptr, binLen, bindata.GetHash(), is_routing);
+		SendWorker* worker = new SendWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), msgid, pbinptr, binLen, bindata.GetHash(), is_routing);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -988,7 +989,7 @@ Napi::Value ChmpxNode::Broadcast(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		BroadcastWorker* worker = new BroadcastWorker(maybeCallback, &(obj->_chmcntrl), msgid, pbinptr, binLen, bindata.GetHash());
+		BroadcastWorker* worker = new BroadcastWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), msgid, pbinptr, binLen, bindata.GetHash());
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -1099,7 +1100,7 @@ Napi::Value ChmpxNode::Reply(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		ReplyWorker* worker = new ReplyWorker(maybeCallback, &(obj->_chmcntrl), &compkt, pbinptr, binLen);
+		ReplyWorker* worker = new ReplyWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), &compkt, pbinptr, binLen);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -1436,10 +1437,10 @@ Napi::Value ChmpxNode::Receive(const Napi::CallbackInfo& info)
 	if(hasCallback){
 		// Create worker and Queue it
 		if(is_on_server){
-			ReceiveWorker* worker = new ReceiveWorker(maybeCallback, &(obj->_chmcntrl), timeout_ms, no_giveup_rejoin);
+			ReceiveWorker* worker = new ReceiveWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), timeout_ms, no_giveup_rejoin);
 			worker->Queue();
 		}else{
-			ReceiveWorker* worker = new ReceiveWorker(maybeCallback, &(obj->_chmcntrl), msgid, timeout_ms);
+			ReceiveWorker* worker = new ReceiveWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), msgid, timeout_ms);
 			worker->Queue();
 		}
 		return Napi::Boolean::New(env, true);
@@ -1554,7 +1555,7 @@ Napi::Value ChmpxNode::Open(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		OpenWorker* worker = new OpenWorker(maybeCallback, &(obj->_chmcntrl), no_giveup_rejoin);
+		OpenWorker* worker = new OpenWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), no_giveup_rejoin);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{
@@ -1639,7 +1640,7 @@ Napi::Value ChmpxNode::Close(const Napi::CallbackInfo& info)
 	// Execute
 	if(hasCallback){
 		// Create worker and Queue it
-		CloseWorker* worker = new CloseWorker(maybeCallback, &(obj->_chmcntrl), msgid);
+		CloseWorker* worker = new CloseWorker(maybeCallback, info.This().As<Napi::Object>(), &(obj->_chmcntrl), msgid);
 		worker->Queue();
 		return Napi::Boolean::New(env, true);
 	}else{

@@ -25,6 +25,8 @@
 #define CHMPX_NODE_AYNC_H
 
 #include "chmpx_common.h"
+#include <vector>
+#include <cstring>
 
 //
 // AsyncWorker classes for using ChmpxNode
@@ -33,15 +35,15 @@
 //---------------------------------------------------------
 // InitializeOnWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, const std::string& filename, bool is_auto, bool is_on_server)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, const std::string& filename, bool is_auto, bool is_on_server)
 // Callback function:	function(string error)
 //
 //---------------------------------------------------------
 class InitializeOnWorker : public Napi::AsyncWorker
 {
 	public:
-		InitializeOnWorker(const Napi::Function& callback, ChmCntrl* pobj, const std::string& filename, bool is_auto, bool is_on_server) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _filename(filename), _is_auto_rejoin(is_auto), _is_server(is_on_server)
+		InitializeOnWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, const std::string& filename, bool is_auto, bool is_on_server) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _filename(filename), _is_auto_rejoin(is_auto), _is_server(is_on_server)
 		{
 			_callbackRef.Ref();
 		}
@@ -106,6 +108,7 @@ class InitializeOnWorker : public Napi::AsyncWorker
 		}
 
 	private:
+		Napi::ObjectReference	_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
 		Napi::FunctionReference	_callbackRef;
 		ChmCntrl*				_chmpxcntrl;
 		std::string				_filename;
@@ -116,15 +119,15 @@ class InitializeOnWorker : public Napi::AsyncWorker
 //---------------------------------------------------------
 // OpenWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, bool no_giveup)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, bool no_giveup)
 // Callback function:	function(string error[, msgid_t msgid]])
 //
 //---------------------------------------------------------
 class OpenWorker : public Napi::AsyncWorker
 {
 	public:
-		OpenWorker(const Napi::Function& callback, ChmCntrl* pobj, bool no_giveup) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _no_giveup_rejoin(no_giveup), _msgid(CHM_INVALID_MSGID)
+		OpenWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, bool no_giveup) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _no_giveup_rejoin(no_giveup), _msgid(CHM_INVALID_MSGID)
 		{
 			_callbackRef.Ref();
 		}
@@ -181,6 +184,7 @@ class OpenWorker : public Napi::AsyncWorker
 		}
 
 	private:
+		Napi::ObjectReference	_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
 		Napi::FunctionReference	_callbackRef;
 		ChmCntrl*				_chmpxcntrl;
 		bool					_no_giveup_rejoin;
@@ -190,15 +194,15 @@ class OpenWorker : public Napi::AsyncWorker
 //---------------------------------------------------------
 // CloseWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, msgid_t msgid)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t msgid)
 // Callback function:	function(string error)
 //
 //---------------------------------------------------------
 class CloseWorker : public Napi::AsyncWorker
 {
 	public:
-		CloseWorker(const Napi::Function& callback, ChmCntrl* pobj, msgid_t msgid) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _close_msgid(msgid)
+		CloseWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t msgid) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _close_msgid(msgid)
 		{
 			_callbackRef.Ref();
 		}
@@ -255,6 +259,7 @@ class CloseWorker : public Napi::AsyncWorker
 		}
 
 	private:
+		Napi::ObjectReference	_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
 		Napi::FunctionReference	_callbackRef;
 		ChmCntrl*				_chmpxcntrl;
 		msgid_t					_close_msgid;
@@ -263,16 +268,19 @@ class CloseWorker : public Napi::AsyncWorker
 //---------------------------------------------------------
 // SendWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash, bool is_routing)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash, bool is_routing)
 // Callback function:	function(string error[, int receivercount])
 //
 //---------------------------------------------------------
 class SendWorker : public Napi::AsyncWorker
 {
 	public:
-		SendWorker(const Napi::Function& callback, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash, bool is_routing) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _msgid(send_msgid), _pbin(pbinptr), _length(binsize), _hash(binhash), _routing(is_routing), _recievercnt(-1)
+		SendWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t send_msgid, const unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash, bool is_routing) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _msgid(send_msgid), _body(static_cast<size_t>(binsize)), _length(binsize), _hash(binhash), _routing(is_routing), _recievercnt(-1)
 		{
+			if(0 < binsize){
+				std::memcpy(_body.data(), pbinptr, static_cast<size_t>(binsize));
+			}
 			_callbackRef.Ref();
 		}
 
@@ -293,7 +301,7 @@ class SendWorker : public Napi::AsyncWorker
 			}
 
 			_recievercnt	= 0;
-			if(!_chmpxcntrl->Send(_msgid, _pbin, _length, _hash, &_recievercnt, _routing)){
+			if(!_chmpxcntrl->Send(_msgid, _body.data(), _length, _hash, &_recievercnt, _routing)){
 				SetError(std::string("Failed to send data."));
 				return;
 			}
@@ -329,29 +337,33 @@ class SendWorker : public Napi::AsyncWorker
 		}
 
 	private:
-		Napi::FunctionReference	_callbackRef;
-		ChmCntrl*				_chmpxcntrl;
-		msgid_t					_msgid;
-		unsigned char*			_pbin;
-		ssize_t					_length;
-		chmhash_t				_hash;
-		bool					_routing;
-		long					_recievercnt;
+		Napi::ObjectReference		_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
+		Napi::FunctionReference		_callbackRef;
+		ChmCntrl*					_chmpxcntrl;
+		msgid_t						_msgid;
+		std::vector<unsigned char>	_body;
+		ssize_t						_length;
+		chmhash_t					_hash;
+		bool						_routing;
+		long						_recievercnt;
 };
 
 //---------------------------------------------------------
 // BroadcastWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash)
 // Callback function:	function(string error[, int receivercount])
 //
 //---------------------------------------------------------
 class BroadcastWorker : public Napi::AsyncWorker
 {
 	public:
-		BroadcastWorker(const Napi::Function& callback, ChmCntrl* pobj, msgid_t send_msgid, unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _msgid(send_msgid), _pbin(pbinptr), _length(binsize), _hash(binhash), _recievercnt(-1)
+		BroadcastWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t send_msgid, const unsigned char* pbinptr, ssize_t binsize, chmhash_t binhash) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _msgid(send_msgid), _body(static_cast<size_t>(binsize)), _length(binsize), _hash(binhash), _recievercnt(-1)
 		{
+			if(0 < binsize){
+				std::memcpy(_body.data(), pbinptr, static_cast<size_t>(binsize));
+			}
 			_callbackRef.Ref();
 		}
 
@@ -372,7 +384,7 @@ class BroadcastWorker : public Napi::AsyncWorker
 			}
 
 			_recievercnt	= 0;
-			if(!_chmpxcntrl->Broadcast(_msgid, _pbin, _length, _hash, &_recievercnt)){
+			if(!_chmpxcntrl->Broadcast(_msgid, _body.data(), _length, _hash, &_recievercnt)){
 				SetError(std::string("Failed to broadcast data."));
 				return;
 			}
@@ -408,28 +420,32 @@ class BroadcastWorker : public Napi::AsyncWorker
 		}
 
 	private:
-		Napi::FunctionReference	_callbackRef;
-		ChmCntrl*				_chmpxcntrl;
-		msgid_t					_msgid;
-		unsigned char*			_pbin;
-		ssize_t					_length;
-		chmhash_t				_hash;
-		long					_recievercnt;
+		Napi::ObjectReference		_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
+		Napi::FunctionReference		_callbackRef;
+		ChmCntrl*					_chmpxcntrl;
+		msgid_t						_msgid;
+		std::vector<unsigned char>	_body;
+		ssize_t						_length;
+		chmhash_t					_hash;
+		long						_recievercnt;
 };
 
 //---------------------------------------------------------
 // ReplyWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, PCOMPKT compkt, unsigned char* pbinptr, ssize_t binsize)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, PCOMPKT compkt, unsigned char* pbinptr, ssize_t binsize)
 // Callback function:	function(string error)
 //
 //---------------------------------------------------------
 class ReplyWorker : public Napi::AsyncWorker
 {
 	public:
-		ReplyWorker(const Napi::Function& callback, ChmCntrl* pobj, PCOMPKT compkt, unsigned char* pbinptr, ssize_t binsize) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _pComPkt(compkt), _pbin(pbinptr), _length(binsize)
+		ReplyWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, PCOMPKT compkt, const unsigned char* pbinptr, ssize_t binsize) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _comPkt(*compkt), _body(static_cast<size_t>(binsize)), _length(binsize)
 		{
+			if(0 < binsize){
+				std::memcpy(_body.data(), pbinptr, static_cast<size_t>(binsize));
+			}
 			_callbackRef.Ref();
 		}
 
@@ -449,7 +465,7 @@ class ReplyWorker : public Napi::AsyncWorker
 				return;
 			}
 
-			if(!_chmpxcntrl->Reply(_pComPkt, _pbin, _length)){
+			if(!_chmpxcntrl->Reply(&_comPkt, _body.data(), _length)){
 				SetError(std::string("Failed to broadcast data."));
 				return;
 			}
@@ -485,32 +501,33 @@ class ReplyWorker : public Napi::AsyncWorker
 		}
 
 	private:
-		Napi::FunctionReference	_callbackRef;
-		ChmCntrl*				_chmpxcntrl;
-		PCOMPKT					_pComPkt;
-		unsigned char*			_pbin;
-		ssize_t					_length;
+		Napi::ObjectReference		_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
+		Napi::FunctionReference		_callbackRef;
+		ChmCntrl*					_chmpxcntrl;
+		COMPKT						_comPkt;
+		std::vector<unsigned char>	_body;
+		ssize_t						_length;
 };
 
 //---------------------------------------------------------
 // ReceiveWorker class
 //
-// Constructor:			constructor(const Napi::Function& callback, ChmCntrl* pobj, int timeout, bool no_giveup)
-// 						constructor(const Napi::Function& callback, ChmCntrl* pobj, msgid_t rcv_msgid, int timeout)
+// Constructor:			constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, int timeout, bool no_giveup)
+// 						constructor(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t rcv_msgid, int timeout)
 // Callback function:	function(string error[, binary compkt, buffer data])
 //
 //---------------------------------------------------------
 class ReceiveWorker : public Napi::AsyncWorker
 {
 	public:
-		ReceiveWorker(const Napi::Function& callback, ChmCntrl* pobj, int timeout, bool no_giveup) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _is_server(true), _msgid(CHM_INVALID_MSGID), _timeout_ms(timeout), _no_giveup_rejoin(no_giveup), _pComPkt(NULL), _pBody(NULL), _length(0)
+		ReceiveWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, int timeout, bool no_giveup) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _is_server(true), _msgid(CHM_INVALID_MSGID), _timeout_ms(timeout), _no_giveup_rejoin(no_giveup), _pComPkt(NULL), _pBody(NULL), _length(0)
 		{
 			_callbackRef.Ref();
 		}
 
-		ReceiveWorker(const Napi::Function& callback, ChmCntrl* pobj, msgid_t rcv_msgid, int timeout) :
-			Napi::AsyncWorker(callback), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _is_server(false), _msgid(rcv_msgid), _timeout_ms(timeout), _no_giveup_rejoin(false), _pComPkt(NULL), _pBody(NULL), _length(0)
+		ReceiveWorker(const Napi::Function& callback, const Napi::Object& owner, ChmCntrl* pobj, msgid_t rcv_msgid, int timeout) :
+			Napi::AsyncWorker(callback), _ownerRef(Napi::Persistent(owner)), _callbackRef(Napi::Persistent(callback)), _chmpxcntrl(pobj), _is_server(false), _msgid(rcv_msgid), _timeout_ms(timeout), _no_giveup_rejoin(false), _pComPkt(NULL), _pBody(NULL), _length(0)
 		{
 			_callbackRef.Ref();
 		}
@@ -578,6 +595,7 @@ class ReceiveWorker : public Napi::AsyncWorker
 		}
 
 	private:
+		Napi::ObjectReference	_ownerRef;		// Keep native state alive until worker destruction, including callback delivery.
 		Napi::FunctionReference	_callbackRef;
 		ChmCntrl*				_chmpxcntrl;
 		bool					_is_server;
