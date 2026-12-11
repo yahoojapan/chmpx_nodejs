@@ -166,7 +166,7 @@ NAPI_VER=""
 if command -v node >/dev/null 2>&1; then
 	NODE_VER_FULL=$(node -v 2>/dev/null | sed 's/^v//' 2>/dev/null)
 	NODE_VER_MAJOR=$(printf '%s' "${NODE_VER_FULL}" 2>/dev/null | cut -d. -f1 2>/dev/null)
-	NODE_ABI_VER=$(node -e "console.log(require('node-abi').getAbi('${NODE_VER_FULL}', 'node'))" 2>/dev/null)
+	NODE_ABI_VER=$(node -p "process.versions.modules" 2>/dev/null)
 	NAPI_VER=$(node -p "process.versions.napi" 2>/dev/null)
 fi
 if [ -z "${NODE_VER_FULL}" ] || [ -z "${NODE_VER_MAJOR}" ] || [ -z "${NODE_ABI_VER}" ]; then

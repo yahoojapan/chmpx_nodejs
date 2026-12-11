@@ -56,15 +56,6 @@
 #                       Set this value to only one of the target nodejs
 #                       major versions and OS types.
 #
-#   IS_TEST_CJS       : Set to 1 for testing with CommonJS compiled from
-#                       Typescript test codes(mocha. chai)
-#                       [NOTE]
-#                       Depending on the NodeJS version, running tests with
-#                       TypeScript will cause Mocha to throw an ERR_REQUIRE_CYCLE_MODULE
-#                       error. Currently, there is no workaround, so you must
-#                       convert your test scripts to CommonJS beforehand and
-#                       run them as CommonJS. In this case, set IS_TEST_CJS=1.
-#
 #   PUBLISH_DOMAIN    : Publish to NPM domain(default: registry.npmjs.org)
 #
 # Set these variables according to the CI_NODEJS_MAJOR_VERSION variable.
@@ -93,7 +84,6 @@ IS_OS_ROCKY=0
 IS_OS_ALPINE=0
 
 IS_NPM_PUBLISHER=0
-IS_TEST_CJS=0
 
 PUBLISH_DOMAIN="registry.npmjs.org"
 
@@ -113,6 +103,9 @@ elif [ "${CI_NODEJS_MAJOR_VERSION}" = "22"  ]; then
 	# Nothing to do
 	:
 elif [ "${CI_NODEJS_MAJOR_VERSION}" = "24"  ]; then
+	# Nothing to do
+	:
+elif [ "${CI_NODEJS_MAJOR_VERSION}" = "26"  ]; then
 	# Nothing to do
 	:
 else
@@ -184,19 +177,6 @@ elif echo "${CI_OSTYPE}" | grep -q -i -e "debian:13" -e "debian:trixie"; then
 	IS_OS_DEBIAN=1
 
 elif echo "${CI_OSTYPE}" | grep -q -i -e "debian:12" -e "debian:bookworm"; then
-	INSTALLER_BIN="apt-get"
-	UPDATE_CMD="update"
-	UPDATE_CMD_ARG=""
-	INSTALL_CMD="install"
-	INSTALL_CMD_ARG=""
-	INSTALL_AUTO_ARG="-y"
-	INSTALL_QUIET_ARG="-qq"
-	INSTALL_PKG_LIST="git gcc g++ make procps ca-certificates gnupg libyaml-dev chmpx-dev k2hash-dev libssl-dev"
-	NODEJS_PKG_LIST="nodejs"
-
-	IS_OS_DEBIAN=1
-
-elif echo "${CI_OSTYPE}" | grep -q -i -e "debian:11" -e "debian:bullseye"; then
 	INSTALLER_BIN="apt-get"
 	UPDATE_CMD="update"
 	UPDATE_CMD_ARG=""
@@ -326,7 +306,7 @@ elif echo "${CI_OSTYPE}" | grep -q -i "rockylinux:8"; then
 		echo "[ERROR] Failed to install \"python38\". The script doesn't break here, but fails to prebuild."
 	fi
 
-elif echo "${CI_OSTYPE}" | grep -q -i "fedora:44"; then
+elif echo "${CI_OSTYPE}" | grep -q -i "fedora:45"; then
 	INSTALLER_BIN="dnf"
 	UPDATE_CMD="update"
 	UPDATE_CMD_ARG=""
@@ -339,7 +319,7 @@ elif echo "${CI_OSTYPE}" | grep -q -i "fedora:44"; then
 
 	IS_OS_FEDORA=1
 
-elif echo "${CI_OSTYPE}" | grep -q -i "fedora:43"; then
+elif echo "${CI_OSTYPE}" | grep -q -i "fedora:44"; then
 	INSTALLER_BIN="dnf"
 	UPDATE_CMD="update"
 	UPDATE_CMD_ARG=""
@@ -402,39 +382,6 @@ elif echo "${CI_OSTYPE}" | grep -q -i "alpine:3.22"; then
 	if [ "${CI_NODEJS_MAJOR_VERSION}" != "22" ]; then
 		NOT_PROVIDED_NODEVER=1
 	fi
-
-	# [NOTE]
-	# Currently, Alpine 3.22 only supports NodeJS 22, so testing with
-	# CommonJS should not be necessary, but an ERR_REQUIRE_CYCLE_MODULE
-	# error occurs.
-	# Therefore, set IS_TEST_CJS=1 and perform CommonJS testing.
-	#
-	IS_TEST_CJS=1
-
-elif echo "${CI_OSTYPE}" | grep -q -i "alpine:3.21"; then
-	INSTALLER_BIN="apk"
-	UPDATE_CMD="update"
-	UPDATE_CMD_ARG="--no-progress"
-	INSTALL_CMD="add"
-	INSTALL_CMD_ARG="--no-progress --no-cache"
-	INSTALL_AUTO_ARG=""
-	INSTALL_QUIET_ARG="-q"
-	INSTALL_PKG_LIST="bash sudo git build-base util-linux-misc musl-locales tar procps yaml-dev chmpx-dev k2hash-dev openssl-dev"
-	NODEJS_PKG_LIST="nodejs npm python3 icu-data-full"
-
-	IS_OS_ALPINE=1
-
-	if [ "${CI_NODEJS_MAJOR_VERSION}" != "22" ]; then
-		NOT_PROVIDED_NODEVER=1
-	fi
-
-	# [NOTE]
-	# Currently, Alpine 3.21 only supports NodeJS 22, so testing with
-	# CommonJS should not be necessary, but an ERR_REQUIRE_CYCLE_MODULE
-	# error occurs.
-	# Therefore, set IS_TEST_CJS=1 and perform CommonJS testing.
-	#
-	IS_TEST_CJS=1
 fi
 
 #
@@ -446,7 +393,7 @@ fi
 # Note that if you are uploading binaries to Github.com Asset, the
 # upload will be performed by all CI processes.
 #
-if echo "${CI_OSTYPE}" | grep -q -i -e "ubuntu:26.04" -e "ubuntu:resolute" && [ "${CI_NODEJS_MAJOR_VERSION}" = "24" ]; then
+if echo "${CI_OSTYPE}" | grep -q -i -e "ubuntu:26.04" -e "ubuntu:resolute" && [ "${CI_NODEJS_MAJOR_VERSION}" = "26" ]; then
 	IS_NPM_PUBLISHER=1
 else
 	IS_NPM_PUBLISHER=0
