@@ -270,6 +270,11 @@ upload_asset()
 	fi
 	_RELASE_JSON_TMPFILE="/tmp/${PRGNAME}.$$.release.json"
 
+	if [ -z "${_UPLOAD_REPO_OWNER}" ] || [ -z "${_UPLOAD_REPO_NAME}" ]; then
+		PRNERR "Upload repo owner or name is wrong(${_UPLOAD_REPO})."
+		return 1
+	fi
+
 	#
 	# Check Release tag and get release.json file
 	#
@@ -284,7 +289,7 @@ upload_asset()
 	#		    ...
 	#		}
 	#
-	if ! _RESULT_CODE=$("${CURLCMD}" -s -S -w '%{http_code}' -o "${_RELASE_JSON_TMPFILE}" -X GET "${_UPLOAD_API_URL}/repos/${_UPLOAD_REPO_OWNER}/${_UPLOAD_REPO_NAME}/releases/tags/${_UPLOAD_TAG}" --insecure); then
+	if ! _RESULT_CODE=$("${CURLCMD}" -s -S -w '%{http_code}' -o "${_RELASE_JSON_TMPFILE}" -X GET "${_UPLOAD_API_URL}/repos/${_UPLOAD_REPO_OWNER}/${_UPLOAD_REPO_NAME}/releases/tags/${_UPLOAD_TAG}"); then
 		PRNERR "Not found ${_UPLOAD_TAG} release tag."
 		rm -f "${_RELASE_JSON_TMPFILE}"
 		return 1
@@ -309,6 +314,18 @@ upload_asset()
 	fi
 	_UPLOAD_URL_TEMPL="${FOUND_VALUE_IN_JSON}"
 	rm -f "${_RELASE_JSON_TMPFILE}"
+
+	#
+	# Check upload URL
+	#
+	case "${_UPLOAD_URL_TEMPL}" in
+		https://*.github.com/repos/"${_UPLOAD_REPO_OWNER}"/"${_UPLOAD_REPO_NAME}"/releases/?*/assets*)
+			;;
+		*)
+			PRNERR "Invalid upload URL template: ${_UPLOAD_URL_TEMPL}"
+			return 1
+			;;
+	esac
 
 	# [NOTE]
 	# Convert URL
@@ -846,22 +863,7 @@ run_post_build()
 #
 run_pre_test()
 {
-	if [ -n "${IS_TEST_CJS}" ] && [ "${IS_TEST_CJS}" -eq 1 ]; then
-		# [NOTE]
-		# Depending on the NodeJS version, running tests with
-		# TypeScript will cause Mocha to throw an ERR_REQUIRE_CYCLE_MODULE
-		# error. Currently, there is no workaround, so you must
-		# convert your test scripts to CommonJS beforehand and
-		# run them as CommonJS. In this case, set IS_TEST_CJS=1.
-		#
-		if ! /bin/sh -c "npm run build:ts:tests:cjs"; then
-			PRNERR "Failed to run \"npm run build:ts:tests:cjs\"."
-			return 1
-		fi
-		PRNINFO "Finished to run \"npm run build:ts:tests:cjs\"."
-	else
-		PRNINFO "Not implement process before testing."
-	fi
+	PRNINFO "Not implement process before testing."
 	return 0
 }
 
@@ -870,13 +872,7 @@ run_pre_test()
 #
 run_test()
 {
-	if [ -n "${IS_TEST_CJS}" ] && [ "${IS_TEST_CJS}" -eq 1 ]; then
-		TEST_SCRIPTTYPE="commonjs"
-	else
-		TEST_SCRIPTTYPE="typescript"
-	fi
-
-	if ! /bin/sh -c "TEST_SCRIPTTYPE=${TEST_SCRIPTTYPE} npm run test"; then
+	if ! /bin/sh -c "npm run test"; then
 		PRNERR "Failed to run \"npm run test\"."
 		return 1
 	fi
@@ -1568,7 +1564,6 @@ echo "  SHELLCHECK_INCLUDE_IGN        = ${SHELLCHECK_INCLUDE_IGN}"
 echo ""
 echo "  PUBLISH_DOMAIN                = ${PUBLISH_DOMAIN}"
 echo "  IS_NPM_PUBLISHER              = ${IS_NPM_PUBLISHER}"
-echo "  IS_TEST_CJS                   = ${IS_TEST_CJS}"
 echo ""
 
 PRNSUCCESS "Show execution environment variables"

@@ -56,7 +56,7 @@ SetColor()
 	CBLD=$(printf '\033[1m')
 	CREV=$(printf '\033[7m')
 	CRED=$(printf '\033[31m')
-	CYEL=$(printf '\033[33m')
+#	CYEL=$(printf '\033[33m')
 	CGRN=$(printf '\033[32m')
 	CDEF=$(printf '\033[0m')
 }
@@ -66,7 +66,7 @@ UnSetColor()
 	CBLD=""
 	CREV=""
 	CRED=""
-	CYEL=""
+#	CYEL=""
 	CGRN=""
 	CDEF=""
 }
@@ -109,14 +109,14 @@ PRNERR()
 	fi
 }
 
-PRNWARN()
-{
-	if [ -n "${SCRIPT_DEBUG_LOG}" ]; then
-		echo "${CBLD}${CYEL}[WARNING]${CDEF} ${CYEL}$*${CDEF}" >> "${SCRIPT_DEBUG_LOG}"
-	else
-		echo "${CBLD}${CYEL}[WARNING]${CDEF} ${CYEL}$*${CDEF}"
-	fi
-}
+#PRNWARN()
+#{
+#	if [ -n "${SCRIPT_DEBUG_LOG}" ]; then
+#		echo "${CBLD}${CYEL}[WARNING]${CDEF} ${CYEL}$*${CDEF}" >> "${SCRIPT_DEBUG_LOG}"
+#	else
+#		echo "${CBLD}${CYEL}[WARNING]${CDEF} ${CYEL}$*${CDEF}"
+#	fi
+#}
 
 PRNINFO()
 {
@@ -195,9 +195,6 @@ PrintUsage()
 	echo "  --libdebuglevel(-ld) <mode> Specifies the debug level(DUMP / INFO / WARN / ERR / SILENT) for CHMPX library.(default: SILENT)"
 	echo "  --liblogfile(-ll) <path>    Specifies the file path for writing CHMPX library debug messages."
 	echo "  --commonjs(-cjs)            Specifies that the test will be performed using CommonJS."
-	echo ""
-	echo "Environment:"
-	echo "  TEST_SCRIPTTYPE             Specify \"commonjs(cjs)\" or \"typescript(ts)\".(default: typescript)"
 	echo ""
 	echo "Note:"
 	echo "  The file path is required to output CHMPX library debug messages."
@@ -384,54 +381,6 @@ if [ -n "${SCRIPT_DEBUG_LOG}" ]; then
 	UnSetColor
 fi
 
-#
-# Check node version for CommonJS test
-#
-# [NOTE]
-# When running tests in NodeJS 20 with TypeScript, Mocha will throw the
-# error ERR_REQUIRE_CYCLE_MODULE.
-# Currently, there is no workaround, so you will need to convert the test
-# scripts to CommonJS beforehand and run them as CommonJS.
-# Note that TypeScript tests are run in other NodeJS versions, so there
-# is no problem.
-#
-if [ "${SCRIPT_CJS_MODE}" -eq 0 ]; then
-	#
-	# Check TEST_SCRIPTTYPE environment
-	#
-	if [ -n "${TEST_SCRIPTTYPE}" ]; then
-		if echo "${TEST_SCRIPTTYPE}" | grep -q -i -e "commonjs" -e "cjs"; then
-			PRNINFO "Environment TEST_SCRIPTTYPE value is CommonJS."
-			SCRIPT_CJS_MODE=1
-		elif echo "${TEST_SCRIPTTYPE}" | grep -q -i -e "typescript" -e "ts"; then
-			PRNINFO "Environment TEST_SCRIPTTYPE value is Typescript."
-		else
-			PRNWARN "Environment TEST_SCRIPTTYPE value is unknown(${TEST_SCRIPTTYPE})."
-		fi
-	fi
-fi
-if [ "${SCRIPT_CJS_MODE}" -eq 0 ]; then
-	#
-	# Check NodeJS version
-	#
-	if ! NODE_MAJOR_VER=$(node -v 2>/dev/null | sed -e 's#^v##g' -e 's#\..*$##g') || [ -z "${NODE_MAJOR_VER}" ]; then
-		PRNERR "Unknown node version."
-		exit 1
-	fi
-	if [ "${NODE_MAJOR_VER}" = "20" ]; then
-		PRNINFO "NodeJS is v20, so the test uses CommonJS."
-		SCRIPT_CJS_MODE=1
-	fi
-
-	#
-	# Check OS type
-	#
-	if [ -f /etc/os-release ] && grep '^ID[[:space:]]*=[[:space:]]*' /etc/os-release | grep -q -i 'alpine'; then
-		PRNINFO "OS is alpine, so the test uses CommonJS."
-		SCRIPT_CJS_MODE=1
-	fi
-fi
-
 #----------------------------------------------------------
 # Prepare dummy package files under node_modules
 #----------------------------------------------------------
@@ -527,21 +476,6 @@ else
 fi
 
 #
-# Check ts-node
-#
-# [NOTE]
-# This is not necessary in CommonJS mode, but the check is still performed.
-#
-if ! npm list ts-node --depth=0 >/dev/null 2>&1; then
-	PRNINFO "Not found ts-node package, so try to install it."
-	if ! npm install ts-node >/dev/null 2>&1; then
-		PRNERR "Could not install ts-node."
-		rm -rf "${SRCTOP}/node_modules/chmpx"
-		exit 1
-	fi
-fi
-
-#
 # Make mocha parameters
 #
 if [ "${SCRIPT_CJS_MODE}" -eq 0 ]; then
@@ -599,16 +533,16 @@ fi
 #
 PRNTITLE "Test : ${PRINT_CJS_MODE}"
 
-PRNINFO "Run : NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} --extensions ts ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX}"
+PRNINFO "Run : NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX}"
 
 if [ -n "${SCRIPT_DEBUG_LOG}" ]; then
-	if ! /bin/sh -c "NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} --extensions ts ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX} >>${SCRIPT_DEBUG_LOG} 2>&1"; then
+	if ! /bin/sh -c "NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX} >>${SCRIPT_DEBUG_LOG} 2>&1"; then
 		PRNFAILURE "${COMMAND} test"
 		rm -rf "${SRCTOP}/node_modules/chmpx"
 		exit 1
 	fi
 else
-	if ! /bin/sh -c "NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} --extensions ts ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX}"; then
+	if ! /bin/sh -c "NODE_PATH=${CHMPX_NODE_PATH} TESTS_PATH=${TESTSDIR} SCRIPT_TYPE=${SCRIPT_TYPE} CHMDBGMODE=${LIB_DEBUG_MODE} CHMDBGFILE=${LIB_DEBUG_LOG} node ${ESM_IMPORT_OPT} ${ESM_EXPR_OPT} ${MOCHA_BIN} ${TEST_FILE_DIR_PATH}/${CMD_PREFIX}${COMMAND}${TEST_FILE_SUFFIX}"; then
 		PRNFAILURE "${COMMAND} test"
 		rm -rf "${SRCTOP}/node_modules/chmpx"
 		exit 1

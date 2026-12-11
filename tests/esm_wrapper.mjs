@@ -27,15 +27,13 @@
 // This file is a wrapper that enables or disables the 
 // "--experimental-loader warning when running tests as follows:
 //
-//	$ node --loader esm.mjs --experimental-specifier-resolution=node mocha --extensions ts unit_chmpx_server.ts
+//	$ node --loader esm.mjs --experimental-specifier-resolution=node mocha unit_chmpx_server.ts
 //	  (node:XXXX) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 //
 //--------------------------------------------------------------
 
 import { register } from 'node:module';
 import { pathToFileURL } from 'node:url';
-
-register(new URL('../node_modules/ts-node/esm.mjs', import.meta.url), pathToFileURL('./'));
 
 /*
  * Local variables:
