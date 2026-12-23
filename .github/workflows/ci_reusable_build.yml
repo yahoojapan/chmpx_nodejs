@@ -1,0 +1,189 @@
+#
+# CHMPX
+#
+# Copyright 2020 Yahoo Japan corporation.
+#
+# CHMPX is inprocess data exchange by MQ with consistent hashing.
+# CHMPX is made for the purpose of the construction of
+# original messaging system and the offer of the client
+# library.
+# CHMPX transfers messages between the client and the server/
+# slave. CHMPX based servers are dispersed by consistent
+# hashing and are automatically laid out. As a result, it
+# provides a high performance, a high scalability.
+#
+# For the full copyright and license information, please view
+# the license file that was distributed with this source code.
+#
+# AUTHOR:   Takeshi Nakatani
+# CREATE:   Wed, Nov 18 2020
+# REVISION: 1.0
+#
+
+#------------------------------------------------------------------------------------
+# Github Actions : Reusable Workflow
+#------------------------------------------------------------------------------------
+name: NodeJS addon Reusable Workflow
+
+#
+# Events
+#
+on:
+  workflow_call:
+
+#
+# Jobs
+#
+jobs:
+  run-matrix:
+    runs-on: ubuntu-latest
+
+    strategy:
+      #
+      # do not stop jobs automatically if any of the jobs fail
+      #
+      fail-fast: false
+
+      matrix:
+        container:
+          - ubuntu:26.04
+          - ubuntu:24.04
+          - ubuntu:22.04
+          - debian:trixie
+          - debian:bookworm
+          - rockylinux/rockylinux:10
+          - rockylinux:9
+          - rockylinux:8
+          - fedora:45
+          - fedora:44
+          - alpine:3.25
+          - alpine:3.24
+          - alpine:3.23
+          - alpine:3.22
+
+        node-version:
+          - 22
+          - 24
+          - 26
+
+    container:
+      image: ${{ matrix.container }}
+
+    env:
+      #
+      # Installation special environment variables for ubuntu(debian).
+      #
+      DEBIAN_FRONTEND:  noninteractive
+
+    # [NOTE] about shell
+    # In rockylinux:10, an error occurs when executing that the shell(sh) cannot be found.
+    # Therefore, each step is executed with an explicit shell(specified full path like /bin/sh).
+    #
+    steps:
+      #
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your
+      # job can access it
+      #
+      - name: Checkout sources
+        uses: actions/checkout@v6
+
+      #
+      # Set environments from secrets
+      #
+      # [NOTE] Secrets
+      # Use Secrets of organization or repository as parameters to
+      # pass to nodejs_addon_helper.sh for building and packaging.
+      #
+      # The available Secret variables are listed below:
+      #    GITHUB_TOKEN               : Github token(automatically set by github actions)
+      #    NODEJS_TYPE_VARS_FILE      : specify custom variables file
+      #    FORCE_PUBLISHER            : nodejs major version to publish packages
+      #    FORCE_NOT_PUBLISHER        : do not allow to publish any packages(for forked repository)
+      #    USE_PACKAGECLOUD_REPO      : true means using pacakgecloud.io repo, false is not using
+      #    PACKAGECLOUD_OWNER         : owner name as a pat of path to packagcloud.io for downloading
+      #    PACKAGECLOUD_DOWNLOAD_REPO : repo name as a pat of path to packagcloud.io for downloading
+      #    NPM_TOKEN                  : [Deprecated] The token for publishing to npm
+      #
+      # NPM Trusted Publisher for NPM package should be set, so you won't need
+      # to specify NPM_TOKEN.
+      # If you set NPM_TOKEN(not recommended), it will be used to publish.
+      # When publishing a package to an NPM repository, you need to upload the
+      #  package for the first time and then configure NPM Trusted Publisher.
+      # For this reason, specify NPM_TOKEN the first time you upload a package.
+      # From the second time onwards (after configuring NPM Trusted Publisher),
+      # delete NPM_TOKEN.
+      #
+      - name: Set environments from secrets
+        env:
+          SECRET_GITHUB_TOKEN:               ${{ secrets.GITHUB_TOKEN }}
+          SECRET_NODEJS_TYPE_VARS_FILE:      ${{ secrets.NODEJS_TYPE_VARS_FILE }}
+          SECRET_FORCE_PUBLISHER:            ${{ secrets.FORCE_PUBLISHER }}
+          SECRET_FORCE_NOT_PUBLISHER:        ${{ secrets.FORCE_NOT_PUBLISHER }}
+          SECRET_USE_PACKAGECLOUD_REPO:      ${{ secrets.USE_PACKAGECLOUD_REPO }}
+          SECRET_PACKAGECLOUD_OWNER:         ${{ secrets.PACKAGECLOUD_OWNER }}
+          SECRET_PACKAGECLOUD_DOWNLOAD_REPO: ${{ secrets.PACKAGECLOUD_DOWNLOAD_REPO }}
+          SECRET_NPM_TOKEN:                  ${{ secrets.NPM_TOKEN }}
+
+        run: |
+          {
+            echo "ENV_GITHUB_TOKEN=${SECRET_GITHUB_TOKEN}"
+            echo "ENV_NODEJS_TYPE_VARS_FILE=${SECRET_NODEJS_TYPE_VARS_FILE}"
+            echo "ENV_FORCE_PUBLISHER=${SECRET_FORCE_PUBLISHER}"
+            echo "ENV_FORCE_NOT_PUBLISHER=${SECRET_FORCE_NOT_PUBLISHER}"
+            echo "ENV_USE_PACKAGECLOUD_REPO=${SECRET_USE_PACKAGECLOUD_REPO}"
+            echo "ENV_PACKAGECLOUD_OWNER=${SECRET_PACKAGECLOUD_OWNER}"
+            echo "ENV_PACKAGECLOUD_DOWNLOAD_REPO=${SECRET_PACKAGECLOUD_DOWNLOAD_REPO}"
+            echo "ENV_NPM_TOKEN=${SECRET_NPM_TOKEN}"
+          } >> "${GITHUB_ENV}"
+
+      #
+      # Set environments from special variables
+      #
+      # This is the only way to control "min-release-age" when running GitHub Actions,
+      # and it is required only for forked repositories or emergency pull requests.
+      #
+      # [Not PRs]
+      # For operations other than PRs, the value of the "FORCE_MIN_RELEASE_AGE" Github
+      # Actions Variable configured in the repository is referenced.
+      # If this variable is not defined, the default value is used as the "min-release-age".
+      #
+      #    FORCE_MIN_RELEASE_AGE      : Specify a value for the min-release-age setting.
+      #                                 However, do not configure this value unless there
+      #                                 is a special circumstance.
+      #
+      # [PRs]
+      # In the case of a PR, only repository owners and members can bypass the 
+      # "min-release-age" setting.
+      # However, this applies only when a specific keyword is included in the PR body.
+      #
+      - name: Control npm minimum release age
+        env:
+          _GH_EVENT_NAME:              ${{ github.event_name }}
+          _GH_EVENT_PR_ASSOC:          ${{ github.event.pull_request.author_association }}
+          _GH_EVENT_PR_BODY:           ${{ github.event.pull_request.body }}
+          _VARS_FORCE_MIN_RELEASE_AGE: ${{ vars.FORCE_MIN_RELEASE_AGE }}
+        run: |
+          if [ "${_GH_EVENT_NAME}" = "pull_request" ] && { [ "${_GH_EVENT_PR_ASSOC}" = "OWNER" ] || [ "${_GH_EVENT_PR_ASSOC}" = "MEMBER" ]; } && printf '%s\n' "${_GH_EVENT_PR_BODY}" | grep -Eq "^[[:space:]]*/skip-package-age-limit[[:space:]]*$"; then
+            echo "ENV_FORCE_MIN_RELEASE_AGE=0"                              >> "${GITHUB_ENV}"
+          elif [ -n "${_VARS_FORCE_MIN_RELEASE_AGE}" ] && printf '%s\n' "${_VARS_FORCE_MIN_RELEASE_AGE}" | grep -Eq "^(0|[1-9][0-9]*)$"; then
+            echo "ENV_FORCE_MIN_RELEASE_AGE=${_VARS_FORCE_MIN_RELEASE_AGE}" >> "${GITHUB_ENV}"
+          fi
+
+      #
+      # Run building and packaging helper
+      #
+      - name: Run building and packaging
+        env:
+          _MATRIX_CONTAINER:    ${{ matrix.container }}
+          _MATRIX_NODE_VERSION: ${{ matrix.node-version }}
+        run: |
+          /bin/sh -c "${GITHUB_WORKSPACE}/.github/workflows/nodejs_addon_helper.sh -os ${_MATRIX_CONTAINER} -node ${_MATRIX_NODE_VERSION}"
+
+#
+# Local variables:
+# tab-width: 4
+# c-basic-offset: 4
+# End:
+# vim600: expandtab sw=4 ts=4 fdm=marker
+# vim<600: expandtab sw=4 ts=4
+#
